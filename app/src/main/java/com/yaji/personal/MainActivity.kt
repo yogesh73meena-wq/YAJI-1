@@ -1,6 +1,14 @@
 package com.yaji.personal
 
 import android.os.Bundle
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -249,6 +257,41 @@ fun MemoryScreen(modifier: Modifier, panel: Color) {
     var memories by remember { mutableStateOf(engine.readAll()) }
     var draft by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var voiceError by remember { mutableStateOf("") }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                draft = if (draft.isBlank()) spoken else "$draft $spoken"
+                voiceError = ""
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            try {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Yaji के लिए बोलिए")
+                }
+                speechLauncher.launch(intent)
+            } catch (_: ActivityNotFoundException) {
+                voiceError = "फोन में Voice Recognition सेवा उपलब्ध नहीं है।"
+            }
+        } else {
+            voiceError = "आवाज़ सुनने के लिए माइक्रोफोन की अनुमति जरूरी है।"
+        }
+    }
 
     val filtered = memories.filter {
         it.text.contains(query.trim(), ignoreCase = true)
@@ -273,6 +316,35 @@ fun MemoryScreen(modifier: Modifier, panel: Color) {
                         label = { Text("Yaji को क्या याद रखना है?") },
                         minLines = 2
                     )
+                    OutlinedButton(
+                        onClick = {
+                            voiceError = ""
+                            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                                == PackageManager.PERMISSION_GRANTED) {
+                                try {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Yaji के लिए बोलिए")
+                                    }
+                                    speechLauncher.launch(intent)
+                                } catch (_: ActivityNotFoundException) {
+                                    voiceError = "फोन में Voice Recognition सेवा उपलब्ध नहीं है।"
+                                }
+                            } else {
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Mic, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("बोलकर लिखें")
+                    }
+                    if (voiceError.isNotBlank()) {
+                        Text(voiceError, color = Color(0xFFFF8080))
+                    }
                     Button(
                         onClick = {
                             if (engine.save(draft)) {
