@@ -244,17 +244,80 @@ fun TasksScreen(modifier: Modifier, tasks: List<TaskItem>, panel: Color, add: ()
 
 @Composable
 fun MemoryScreen(modifier: Modifier, panel: Color) {
-    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Yaji Memory", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("मेरा परिचय", color = Color(0xFF42D9E8), fontWeight = FontWeight.Bold)
-                Text("नाम: योगेश मीना")
-                Text("शहर: मंडीदीप")
-                Text("व्यवसाय: नाश्ता और मिठाई की दुकान")
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val engine = remember(context) { MemoryEngine(context) }
+    var memories by remember { mutableStateOf(engine.readAll()) }
+    var draft by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+
+    val filtered = memories.filter {
+        it.text.contains(query.trim(), ignoreCase = true)
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Yaji Memory", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("अपनी जरूरी बातें Yaji को याद करवाएँ।", color = Color.LightGray)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("नई याद सेव करें", color = Color(0xFF42D9E8), fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Yaji को क्या याद रखना है?") },
+                        minLines = 2
+                    )
+                    Button(
+                        onClick = {
+                            if (engine.save(draft)) {
+                                memories = engine.readAll()
+                                draft = ""
+                            }
+                        },
+                        enabled = draft.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("याद सेव करें")
+                    }
+                }
             }
         }
-        Text("यह शुरुआती मेमोरी स्क्रीन है। अगले संस्करण में बातचीत से यादें जोड़ना, खोज और AI आधारित सुझाव जोड़े जाएँगे।", color = Color.LightGray)
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("पुरानी याद खोजें") },
+                singleLine = true
+            )
+            Text("कुल यादें: ${memories.size}", color = Color.LightGray)
+        }
+        if (filtered.isEmpty()) {
+            item { Text("अभी कोई याद नहीं मिली।", color = Color.LightGray) }
+        }
+        items(filtered, key = { it.id }) { memory ->
+            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(memory.text)
+                    Text(
+                        java.text.DateFormat.getDateTimeInstance().format(java.util.Date(memory.createdAt)),
+                        color = Color.LightGray,
+                        fontSize = 11.sp
+                    )
+                    TextButton(onClick = {
+                        if (engine.delete(memory.id)) memories = engine.readAll()
+                    }) {
+                        Text("डिलीट करें", color = Color(0xFFFF8080))
+                    }
+                }
+            }
+        }
     }
 }
 
