@@ -23,8 +23,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Prepare stable signing key
+        run: |
+          echo "${{ secrets.YAJI_KEYSTORE_BASE64 }}" | base64 --decode > yaji-release.p12
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
+        env:
+          YAJI_KEYSTORE_PASSWORD: ${{ secrets.YAJI_KEYSTORE_PASSWORD }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

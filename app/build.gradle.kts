@@ -16,6 +16,23 @@ android {
         versionName = "0.1.0"
     }
 
+
+    signingConfigs {
+        create("stable") {
+            storeFile = rootProject.file("yaji-release.p12")
+            storePassword = System.getenv("YAJI_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = "yaji"
+            keyPassword = System.getenv("YAJI_KEYSTORE_PASSWORD") ?: ""
+            storeType = "pkcs12"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stable")
+        }
+    }
+
     buildFeatures {
         compose = true
     }
